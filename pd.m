@@ -1,5 +1,5 @@
 clc;clear all;
-%% ====================== 鍙傛暟璁剧疆 ======================
+%% ====================== Parameter settings ======================
 alpha=3;
 lambda_ppp=[0.005,0.01,0.02];
 lambda_w = 0.125;        %wavelength     
@@ -8,7 +8,7 @@ R = 200;         %network radius
 
 T = 1e-6;           % Pulse duration        
 eta = 0.01;        %  Duty cycle                   
-D_detect = 10;              % 鍥哄畾妫?娴嬭窛绂?
+D_detect = 10;              % fixed detection distance
 
 %% noise power
 Ts=290;
@@ -20,58 +20,58 @@ N0=Ts*K*Bs*L;
 mu_mean = 10;
 beta = 1000;
 
-%% Pd PPP 瀹氬悜 鐞嗚??
+%% Pd PPP directional analysis (theory)
 theta_d=[pi/6:0.1:2*pi/3,2*pi/3];
 Gt=2./(1-cos(theta_d./2));
 Gr=Gt;
-sigma = (2^(2*T*beta/eta) - 1) / (2*T*Bs);%sigma 涓?闂村彉閲? SINR闃堝??
-ksi = (sigma * (4*pi)^3) / (Ps * lambda_w^2); %zeta 涓?闂村彉閲?
+sigma = (2^(2*T*beta/eta) - 1) / (2*T*Bs);%sigma: intermediate variable (SINR threshold)
+ksi = (sigma * (4*pi)^3) / (Ps * lambda_w^2); %zeta: intermediate variable
 
 A1=exp(-ksi *D_detect^(2*alpha)*N0./Gt./Gr/mu_mean);
 
 B=lambda_ppp'*(theta_d.^2/2/pi);
-dr=0.001; %r鐨勫彇鍊奸棿闅?
+dr=0.001; %r sampling interval
 r=0.001:dr:R; 
 intg=sum(4*pi*sigma*D_detect^(2*alpha).*r.^(1-alpha)./(mu_mean+4*pi*sigma*D_detect^(2*alpha).*r.^(-alpha))*dr);
 A2=exp(-B.*intg);
 Pd_a3=A1.*A2;
 
-%% Pd PPP 鍏ㄥ悜 鐞嗚??
+%% Pd PPP omnidirectional analysis (theory)
 theta_d=2*pi;
 Gt=2./(1-cos(theta_d./2));
 Gr=Gt;
-sigma = (2^(2*T*beta/eta) - 1) / (2*T*Bs);%sigma 涓?闂村彉閲? SINR闃堝??
-ksi = (sigma * (4*pi)^3) / (Ps * lambda_w^2); %zeta 涓?闂村彉閲?
+sigma = (2^(2*T*beta/eta) - 1) / (2*T*Bs);%sigma: intermediate variable (SINR threshold)
+ksi = (sigma * (4*pi)^3) / (Ps * lambda_w^2); %zeta: intermediate variable
 A1_omn=exp(-ksi *D_detect^(2*alpha)*N0./Gt./Gr/mu_mean);
 B=lambda_ppp'*(theta_d.^2/2/pi);
-dr=0.0001; %r鐨勫彇鍊奸棿闅?
+dr=0.0001; %r sampling interval
 r=0.0001:dr:R; 
 intg=sum(4*pi*sigma*D_detect^(2*alpha).*r.^(1-alpha)./(mu_mean+4*pi*sigma*D_detect^(2*alpha).*r.^(-alpha))*dr);
 A2_omn=exp(-B.*intg);
 Pd_a3_omn=A1_omn.*A2_omn;
 
 
-%% Pd PPP 浠跨湡 瀹氬悜
+%% Pd PPP directional simulation
 topology=5000;
 
 Ae=lambda_w^2*Gr/4/pi;
 Dp=Ps*Gt/4/pi;
 
-%% 浠跨湡鍒濆?嬪寲
+%% Simulation initialization
 l_p=300;
-En_ppp=(l_p*2)^2.*lambda_ppp;%IU涓?鏁版湡鏈?
+En_ppp=(l_p*2)^2.*lambda_ppp;%expected number of IUs
 aa=zeros(1,topology);
 
 
-%% 瀹氫箟typical淇￠亾
-h_top=exprnd(1,1,topology);%鐟炲埄琛拌惤
+%% Define the typical channel
+h_top=exprnd(1,1,topology);%Rayleigh fading
 I_n_total=zeros(1,topology);
 r_threshold=zeros(1,topology);
 
-%% 鍏ㄥ悜
+%% omnidirectional
 
-%% 鍏ㄥ悜浠跨湡
-%% antena鍙傛暟
+%% omnidirectional simulation
+%% Antenna parameters
 
 Ae=lambda_w^2/4/pi;
 Dp=Ps/4/pi;
@@ -79,22 +79,22 @@ for lam=1:length(lambda_ppp)
     n_c=poissrnd(En_ppp(lam),1,topology); 
     mu=exprnd(mu_mean,1,topology);
     for top=1:topology
-                    %% 鑺傜偣鍧愭爣鍒濆?嬪寲        
+                    %% Initialize node coordinates        
                     A=2*l_p*rand(2,n_c(top));
-                    x_c=A(1,:); %鎵?鏈夎妭鐐圭殑鍧愭爣
-                    y_c=A(2,:); %鎵?鏈夎妭鐐圭殑鍧愭爣
+                    x_c=A(1,:); %coordinates of all nodes
+                    y_c=A(2,:); %coordinates of all nodes
                     n_xi=find (x_c>l_p-100 & x_c<l_p+100);
                     n_yi=find (y_c>l_p-100 & y_c<l_p+100);
                     n_i=intersect(n_xi(:),n_yi(:));
-                    x_c0=x_c(n_i(1)); %涓?闂寸殑涓?涓?鐐?
-                    y_c0=y_c(n_i(1)); %涓?闂寸殑涓?涓?鐐?
-                    x_j=x_c0;%鎺ユ敹鐐?
-                    y_j=y_c0;%鎺ユ敹鐐?
+                    x_c0=x_c(n_i(1)); %a point in the middle
+                    y_c0=y_c(n_i(1)); %a point in the middle
+                    x_j=x_c0;%receiver location
+                    y_j=y_c0;%receiver location
                     x_c(n_i(1))=[];
                     y_c(n_i(1))=[];            
-                    ddd=(x_c-x_j).^2+(y_c-y_j).^2; %鑺傜偣绂绘帴鏀剁偣鐨勮窛绂?
+                    ddd=(x_c-x_j).^2+(y_c-y_j).^2; %distance from node to receiver
                     del=find(ddd>R^2);
-                    x_c(del)=[];%鍒犲幓鍦嗗?栫殑鐐?
+                    x_c(del)=[];%remove points outside the circle
                     y_c(del)=[];
                     ddd(del)=[];
                     n_c(top)=length(x_c);
@@ -111,7 +111,7 @@ end
 
 
 
-%% antena鍙傛暟
+%% Antenna parameters
 
 theta_d=[pi/6:0.1:pi*2/3,2*pi/3];
 for lam=1:length(lambda_ppp)
@@ -150,22 +150,22 @@ for lam=1:length(lambda_ppp)
             n_c=poissrnd(En_ppp(lam),1,topology); 
              mu=exprnd(mu_mean,1,topology);
             for top=1:topology
-                %% 鑺傜偣鍧愭爣鍒濆?嬪寲        
+                %% Initialize node coordinates        
                 A=2*l_p*rand(2,n_c(top));
-                x_c=A(1,:); %鎵?鏈夎妭鐐圭殑鍧愭爣
-                y_c=A(2,:); %鎵?鏈夎妭鐐圭殑鍧愭爣
+                x_c=A(1,:); %coordinates of all nodes
+                y_c=A(2,:); %coordinates of all nodes
                 n_xi=find (x_c>l_p-100 & x_c<l_p+100);
                 n_yi=find (y_c>l_p-100 & y_c<l_p+100);
                 n_i=intersect(n_xi(:),n_yi(:));
-                x_c0=x_c(n_i(1)); %涓?闂寸殑涓?涓?鐐?
-                y_c0=y_c(n_i(1)); %涓?闂寸殑涓?涓?鐐?
-                x_j=x_c0;%鎺ユ敹鐐?
-                y_j=y_c0;%鎺ユ敹鐐?
+                x_c0=x_c(n_i(1)); %a point in the middle
+                y_c0=y_c(n_i(1)); %a point in the middle
+                x_j=x_c0;%receiver location
+                y_j=y_c0;%receiver location
                 x_c(n_i(1))=[];
                 y_c(n_i(1))=[];            
-                ddd=(x_c-x_j).^2+(y_c-y_j).^2; %鑺傜偣绂绘帴鏀剁偣鐨勮窛绂?
+                ddd=(x_c-x_j).^2+(y_c-y_j).^2; %distance from node to receiver
                 del=find(ddd>R^2);
-                x_c(del)=[];%鍒犲幓鍦嗗?栫殑鐐?
+                x_c(del)=[];%remove points outside the circle
                 y_c(del)=[];
                 ddd(del)=[];
                 n_c(top)=length(x_c);
@@ -180,18 +180,18 @@ for lam=1:length(lambda_ppp)
                        %% gains on interference from PPPs
                              if(x_j<x_c(i))
                                  if (y_j>=y_c(i))
-                                     % BR鍥涜薄闄愶紝BT浜岃薄闄?
+                                     % BR: fourth quadrant, BT: second quadrant
                                      GG_ppp(i)=g_r(ceil(angle_j*100),ceil((kk_ppp(i)+2*pi)*100))*g_t(ceil(angle_ppp(i)*100),ceil((kk_ppp(i)+pi)*100));
                                  else
-                                     % BR涓?璞￠檺锛孊T涓夎薄闄?
+                                     % BR: first quadrant, BT: third quadrant
                                      GG_ppp(i)=g_r(ceil(angle_j*100),ceil(kk_ppp(i)*100))*g_t(ceil(angle_ppp(i)*100),ceil((kk_ppp(i)+pi)*100));
                                  end
                              elseif (x_j>x_c(i))
                                      if (y_j>=y_c(i))
-                                        % BR涓夎薄闄愶紝BT涓?璞￠檺
+                                        % BR: third quadrant, BT: first quadrant
                                          GG_ppp(i)=g_r(ceil(angle_j*100),ceil((kk_ppp(i)+pi)*100))*g_t(ceil(angle_ppp(i)*100),ceil(kk_ppp(i)*100));
                                      else
-                                         % BR浜岃薄闄愶紝BT鍥涜薄闄?
+                                         % BR: second quadrant, BT: fourth quadrant
                                         GG_ppp(i)=g_r(ceil(angle_j*100),ceil((kk_ppp(i)+pi)*100))*g_t(ceil(angle_ppp(i)*100),ceil((kk_ppp(i)+2*pi)*100));
                                      end
                              end 
@@ -211,7 +211,7 @@ end
 alpha=5;
 
 
-%% Pd PPP 瀹氬悜 鐞嗚??
+%% Pd PPP directional analysis (theory)
 
 % Recompute the directional antenna gains for the current beamwidth grid.
 % (Gt and Gr may still contain the scalar omnidirectional gain from the
@@ -222,48 +222,49 @@ Gr = Gt;
 A1=exp(-ksi *D_detect^(2*alpha)*N0./Gt./Gr/mu_mean);
 
 B=lambda_ppp'*(theta_d.^2/2/pi);
-dr=0.01; %r鐨勫彇鍊奸棿闅?
+dr=0.01; %r sampling interval
 r=0.01:dr:R; 
 intg=sum(4*pi*sigma*D_detect^(2*alpha).*r.^(1-alpha)./(mu_mean+4*pi*sigma*D_detect^(2*alpha).*r.^(-alpha))*dr);
 A2=exp(-B.*intg);
 Pd_a5=A1.*A2;
 
- %% Pd PPP 鍏ㄥ悜 鐞嗚??
+ %% Pd PPP omnidirectional analysis (theory)
 theta_d=2*pi;
 Gt=2./(1-cos(theta_d./2));
 Gr=Gt;
-sigma = (2^(2*T*beta/eta) - 1) / (2*T*Bs);%sigma 涓?闂村彉閲? SINR闃堝??
-ksi = (sigma * (4*pi)^3) / (Ps * lambda_w^2); %zeta 涓?闂村彉閲?
+sigma = (2^(2*T*beta/eta) - 1) / (2*T*Bs);%sigma: intermediate variable (SINR threshold)
+ksi = (sigma * (4*pi)^3) / (Ps * lambda_w^2); %zeta: intermediate variable
 A1_omn=exp(-ksi *D_detect^(2*alpha)*N0./Gt./Gr/mu_mean);
 B=lambda_ppp'*(theta_d.^2/2/pi);
-dr=0.01; %r鐨勫彇鍊奸棿闅?
+dr=0.01; %r sampling interval
 r=0.01:dr:R; 
 intg=sum(4*pi*sigma*D_detect^(2*alpha).*r.^(1-alpha)./(mu_mean+4*pi*sigma*D_detect^(2*alpha).*r.^(-alpha))*dr);
 A2_omn=exp(-B.*intg);
+% Noise term A1_omn MUST be kept: for omnidirectional Gt=Gr=1 and alpha=5, A1_omn=exp(-3.779)=0.0228 (not negligible).
 Pd_a5_omn=A1_omn.*A2_omn;
 
 
-%% Pd PPP 浠跨湡 瀹氬悜
+%% Pd PPP directional simulation
 topology=5000;
 
 Ae=lambda_w^2*Gr/4/pi;
 Dp=Ps*Gt/4/pi;
 
-%% 浠跨湡鍒濆?嬪寲
+%% Simulation initialization
 l_p=300;
-En_ppp=(l_p*2)^2.*lambda_ppp;%IU涓?鏁版湡鏈?
+En_ppp=(l_p*2)^2.*lambda_ppp;%expected number of IUs
 aa=zeros(1,topology);
 
 
-%% 瀹氫箟typical淇￠亾
-h_top=exprnd(1,1,topology);%鐟炲埄琛拌惤
+%% Define the typical channel
+h_top=exprnd(1,1,topology);%Rayleigh fading
 I_n_total=zeros(1,topology);
 r_threshold=zeros(1,topology);
 
-%% 鍏ㄥ悜
+%% omnidirectional
 
-%% 鍏ㄥ悜浠跨湡
-%% antena鍙傛暟
+%% omnidirectional simulation
+%% Antenna parameters
 
 Ae=lambda_w^2/4/pi;
 Dp=Ps/4/pi;
@@ -271,22 +272,22 @@ for lam=1:length(lambda_ppp)
     n_c=poissrnd(En_ppp(lam),1,topology); 
     mu=exprnd(mu_mean,1,topology);
     for top=1:topology
-                    %% 鑺傜偣鍧愭爣鍒濆?嬪寲        
+                    %% Initialize node coordinates        
                     A=2*l_p*rand(2,n_c(top));
-                    x_c=A(1,:); %鎵?鏈夎妭鐐圭殑鍧愭爣
-                    y_c=A(2,:); %鎵?鏈夎妭鐐圭殑鍧愭爣
+                    x_c=A(1,:); %coordinates of all nodes
+                    y_c=A(2,:); %coordinates of all nodes
                     n_xi=find (x_c>l_p-100 & x_c<l_p+100);
                     n_yi=find (y_c>l_p-100 & y_c<l_p+100);
                     n_i=intersect(n_xi(:),n_yi(:));
-                    x_c0=x_c(n_i(1)); %涓?闂寸殑涓?涓?鐐?
-                    y_c0=y_c(n_i(1)); %涓?闂寸殑涓?涓?鐐?
-                    x_j=x_c0;%鎺ユ敹鐐?
-                    y_j=y_c0;%鎺ユ敹鐐?
+                    x_c0=x_c(n_i(1)); %a point in the middle
+                    y_c0=y_c(n_i(1)); %a point in the middle
+                    x_j=x_c0;%receiver location
+                    y_j=y_c0;%receiver location
                     x_c(n_i(1))=[];
                     y_c(n_i(1))=[];            
-                    ddd=(x_c-x_j).^2+(y_c-y_j).^2; %鑺傜偣绂绘帴鏀剁偣鐨勮窛绂?
+                    ddd=(x_c-x_j).^2+(y_c-y_j).^2; %distance from node to receiver
                     del=find(ddd>R^2);
-                    x_c(del)=[];%鍒犲幓鍦嗗?栫殑鐐?
+                    x_c(del)=[];%remove points outside the circle
                     y_c(del)=[];
                     ddd(del)=[];
                     n_c(top)=length(x_c);
@@ -303,7 +304,7 @@ end
 
 
 
-%% antena鍙傛暟
+%% Antenna parameters
 
 theta_d=[pi/6:0.1:pi*2/3,2*pi/3];
 for lam=1:length(lambda_ppp)
@@ -342,22 +343,22 @@ for lam=1:length(lambda_ppp)
             n_c=poissrnd(En_ppp(lam),1,topology); 
              mu=exprnd(mu_mean,1,topology);
             for top=1:topology
-                %% 鑺傜偣鍧愭爣鍒濆?嬪寲        
+                %% Initialize node coordinates        
                 A=2*l_p*rand(2,n_c(top));
-                x_c=A(1,:); %鎵?鏈夎妭鐐圭殑鍧愭爣
-                y_c=A(2,:); %鎵?鏈夎妭鐐圭殑鍧愭爣
+                x_c=A(1,:); %coordinates of all nodes
+                y_c=A(2,:); %coordinates of all nodes
                 n_xi=find (x_c>l_p-100 & x_c<l_p+100);
                 n_yi=find (y_c>l_p-100 & y_c<l_p+100);
                 n_i=intersect(n_xi(:),n_yi(:));
-                x_c0=x_c(n_i(1)); %涓?闂寸殑涓?涓?鐐?
-                y_c0=y_c(n_i(1)); %涓?闂寸殑涓?涓?鐐?
-                x_j=x_c0;%鎺ユ敹鐐?
-                y_j=y_c0;%鎺ユ敹鐐?
+                x_c0=x_c(n_i(1)); %a point in the middle
+                y_c0=y_c(n_i(1)); %a point in the middle
+                x_j=x_c0;%receiver location
+                y_j=y_c0;%receiver location
                 x_c(n_i(1))=[];
                 y_c(n_i(1))=[];            
-                ddd=(x_c-x_j).^2+(y_c-y_j).^2; %鑺傜偣绂绘帴鏀剁偣鐨勮窛绂?
+                ddd=(x_c-x_j).^2+(y_c-y_j).^2; %distance from node to receiver
                 del=find(ddd>R^2);
-                x_c(del)=[];%鍒犲幓鍦嗗?栫殑鐐?
+                x_c(del)=[];%remove points outside the circle
                 y_c(del)=[];
                 ddd(del)=[];
                 n_c(top)=length(x_c);
@@ -372,18 +373,18 @@ for lam=1:length(lambda_ppp)
                        %% gains on interference from PPPs
                              if(x_j<x_c(i))
                                  if (y_j>=y_c(i))
-                                     % BR鍥涜薄闄愶紝BT浜岃薄闄?
+                                     % BR: fourth quadrant, BT: second quadrant
                                      GG_ppp(i)=g_r(ceil(angle_j*100),ceil((kk_ppp(i)+2*pi)*100))*g_t(ceil(angle_ppp(i)*100),ceil((kk_ppp(i)+pi)*100));
                                  else
-                                     % BR涓?璞￠檺锛孊T涓夎薄闄?
+                                     % BR: first quadrant, BT: third quadrant
                                      GG_ppp(i)=g_r(ceil(angle_j*100),ceil(kk_ppp(i)*100))*g_t(ceil(angle_ppp(i)*100),ceil((kk_ppp(i)+pi)*100));
                                  end
                              elseif (x_j>x_c(i))
                                      if (y_j>=y_c(i))
-                                        % BR涓夎薄闄愶紝BT涓?璞￠檺
+                                        % BR: third quadrant, BT: first quadrant
                                          GG_ppp(i)=g_r(ceil(angle_j*100),ceil((kk_ppp(i)+pi)*100))*g_t(ceil(angle_ppp(i)*100),ceil(kk_ppp(i)*100));
                                      else
-                                         % BR浜岃薄闄愶紝BT鍥涜薄闄?
+                                         % BR: second quadrant, BT: fourth quadrant
                                         GG_ppp(i)=g_r(ceil(angle_j*100),ceil((kk_ppp(i)+pi)*100))*g_t(ceil(angle_ppp(i)*100),ceil((kk_ppp(i)+2*pi)*100));
                                      end
                              end 

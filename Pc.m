@@ -2,21 +2,21 @@ clc;clear all;
 lambda_ppp=[0.005,0.01,0.02];
 alpha=3;
 R=200;
-N0 = 1.38e-23*290*1e6*10;              % 噪声功率 (W)
+N0 = 1.38e-23*290*1e6*10;              % noise power (W)
 P_c=0.1;
 d_0=10;
 
-%% Pc PPP 全向理论
-dr=0.01; %r的取值间隔
+%% Pc PPP omnidirectional analysis (theory)
+dr=0.01; %rsampling interval
 phi0=1;
 r=0.01:dr:R; 
 intg=sum(phi0*d_0^(alpha).*r.^(1-alpha)./(1+phi0*d_0^alpha.*r.^(-alpha))*dr);
 A2_omn=exp(-lambda_ppp*2*pi.*intg);
-A1_omn=exp(-d_0^(alpha)*N0);
+A1_omn=exp(-phi0/P_c*d_0^(alpha)*N0);
 Pc_omn_a3=A1_omn*A2_omn;
 
 
-%% Pc PPP 定向理论
+%% Pc PPP directional analysis (theory)
 theta_d=[pi/6:0.1:2*pi/3,2*pi/3];
 Gt=2./(1-cos(theta_d./2));
 Gr=Gt;
@@ -24,7 +24,7 @@ phi0=1;
 A1=exp(-phi0/P_c./Gt./Gr.*d_0^(alpha)*N0);
 
 B=lambda_ppp'*(theta_d.^2/2/pi);
-dr=0.01; %r的取值间隔
+dr=0.01; %rsampling interval
 r=0.01:dr:R; 
 intg=sum(phi0*d_0^(alpha).*r.^(1-alpha)./(1+phi0*d_0^alpha.*r.^(-alpha))*dr);
 A2=exp(-B.*intg);
@@ -32,47 +32,47 @@ Pc_a3=A1.*A2;
 
 
 
-%% Pc PPP 仿真
+%% Pc PPP simulation
 topology=5000;
-gamma_dB = 0;              % 固定SINR阈值 0 dB
-gamma_c = 10^(gamma_dB/10); % 1 SINR阈值 1
+gamma_dB = 0;              % fixed SINR threshold 0 dB
+gamma_c = 10^(gamma_dB/10); % 1 SINR threshold 1
 
 
-%% 仿真初始化
+%% Simulation initialization
 l_p=300;
-En_ppp=(l_p*2)^2.*lambda_ppp;%IU个数期望
+En_ppp=(l_p*2)^2.*lambda_ppp;%IUexpected number of IUs
 aa=zeros(1,topology);
 
 
-%% 定义typical信道
-h_top=exprnd(1,1,topology);%瑞利衰落
+%% Define the typical channel
+h_top=exprnd(1,1,topology);%Rayleigh fading
 I_n_total=zeros(1,topology);
 r_threshold=zeros(1,topology);
 
-%% 全向仿真
-%% antena参数
+%% omnidirectional simulation
+%% Antenna parameters
 
 theta_d=2*pi;
 Gt=1;
 for lam=1:length(lambda_ppp)
     n_c=poissrnd(En_ppp(lam),1,topology); 
     parfor top=1:topology
-                    %% 节点坐标初始化        
+                    %% Initialize node coordinates        
                     A=2*l_p*rand(2,n_c(top));
-                    x_c=A(1,:); %所有节点的坐标
-                    y_c=A(2,:); %所有节点的坐标
+                    x_c=A(1,:); %coordinates of all nodes
+                    y_c=A(2,:); %coordinates of all nodes
                     n_xi=find (x_c>l_p-100 & x_c<l_p+100);
                     n_yi=find (y_c>l_p-100 & y_c<l_p+100);
                     n_i=intersect(n_xi(:),n_yi(:));
-                    x_c0=x_c(n_i(1)); %中间的一个点
-                    y_c0=y_c(n_i(1)); %中间的一个点
-                    x_j=x_c0;%接收点
-                    y_j=y_c0;%接收点
+                    x_c0=x_c(n_i(1)); %a point in the middle
+                    y_c0=y_c(n_i(1)); %a point in the middle
+                    x_j=x_c0;%receiver location
+                    y_j=y_c0;%receiver location
                     x_c(n_i(1))=[];
                     y_c(n_i(1))=[];            
-                    ddd=(x_c-x_j).^2+(y_c-y_j).^2; %节点离接收点的距离
+                    ddd=(x_c-x_j).^2+(y_c-y_j).^2; %distance from node to receiver
                     del=find(ddd>R^2);
-                    x_c(del)=[];%删去圆外的点
+                    x_c(del)=[];%remove points outside the circle
                     y_c(del)=[];
                     ddd(del)=[];
                     n_c(top)=length(x_c);
@@ -90,7 +90,7 @@ end
 
 
 
-%% antena参数
+%% Antenna parameters
 
 theta_d=[pi/6:0.1:2*pi/3,2*pi/3];
 for lam=1:length(lambda_ppp)
@@ -128,22 +128,22 @@ for lam=1:length(lambda_ppp)
      
             n_c=poissrnd(En_ppp(lam),1,topology); 
             parfor top=1:topology
-                %% 节点坐标初始化        
+                %% Initialize node coordinates        
                 A=2*l_p*rand(2,n_c(top));
-                x_c=A(1,:); %所有节点的坐标
-                y_c=A(2,:); %所有节点的坐标
+                x_c=A(1,:); %coordinates of all nodes
+                y_c=A(2,:); %coordinates of all nodes
                 n_xi=find (x_c>l_p-100 & x_c<l_p+100);
                 n_yi=find (y_c>l_p-100 & y_c<l_p+100);
                 n_i=intersect(n_xi(:),n_yi(:));
-                x_c0=x_c(n_i(1)); %中间的一个点
-                y_c0=y_c(n_i(1)); %中间的一个点
-                x_j=x_c0;%接收点
-                y_j=y_c0;%接收点
+                x_c0=x_c(n_i(1)); %a point in the middle
+                y_c0=y_c(n_i(1)); %a point in the middle
+                x_j=x_c0;%receiver location
+                y_j=y_c0;%receiver location
                 x_c(n_i(1))=[];
                 y_c(n_i(1))=[];            
-                ddd=(x_c-x_j).^2+(y_c-y_j).^2; %节点离接收点的距离
+                ddd=(x_c-x_j).^2+(y_c-y_j).^2; %distance from node to receiver
                 del=find(ddd>R^2);
-                x_c(del)=[];%删去圆外的点
+                x_c(del)=[];%remove points outside the circle
                 y_c(del)=[];
                 ddd(del)=[];
                 n_c(top)=length(x_c);
@@ -158,18 +158,18 @@ for lam=1:length(lambda_ppp)
                        %% gains on interference from PPPs
                              if(x_j<x_c(i))
                                  if (y_j>=y_c(i))
-                                     % BR四象限，BT二象限
+                                     % BRfourth quadrant, BT: second quadrant
                                      GG_ppp(i)=g_r(ceil(angle_j*100),ceil((kk_ppp(i)+2*pi)*100))*g_t(ceil(angle_ppp(i)*100),ceil((kk_ppp(i)+pi)*100));
                                  else
-                                     % BR一象限，BT三象限
+                                     % BRfirst quadrant, BT: third quadrant
                                      GG_ppp(i)=g_r(ceil(angle_j*100),ceil(kk_ppp(i)*100))*g_t(ceil(angle_ppp(i)*100),ceil((kk_ppp(i)+pi)*100));
                                  end
                              elseif (x_j>x_c(i))
                                      if (y_j>=y_c(i))
-                                        % BR三象限，BT一象限
+                                        % BRthird quadrant, BT: first quadrant
                                          GG_ppp(i)=g_r(ceil(angle_j*100),ceil((kk_ppp(i)+pi)*100))*g_t(ceil(angle_ppp(i)*100),ceil(kk_ppp(i)*100));
                                      else
-                                         % BR二象限，BT四象限
+                                         % BRsecond quadrant, BT: fourth quadrant
                                         GG_ppp(i)=g_r(ceil(angle_j*100),ceil((kk_ppp(i)+pi)*100))*g_t(ceil(angle_ppp(i)*100),ceil((kk_ppp(i)+2*pi)*100));
                                      end
                              end 
@@ -189,16 +189,16 @@ end
 
 alpha=5;
 
-%% Pc PPP 全向理论
+%% Pc PPP omnidirectional analysis (theory)
 phi0=1;
 r=0.01:dr:R; 
 intg=sum(phi0*d_0^(alpha).*r.^(1-alpha)./(1+phi0*d_0^alpha.*r.^(-alpha))*dr);
 A2_omn=exp(-lambda_ppp*2*pi.*intg);
-A1_omn=exp(-d_0^(alpha)*N0);
+A1_omn=exp(-phi0/P_c*d_0^(alpha)*N0);
 Pc_omn_a5=A1_omn*A2_omn;
 
 
-%% Pc PPP 定向理论
+%% Pc PPP directional analysis (theory)
 theta_d=[pi/6:0.1:2*pi/3,2*pi/3];
 Gt=2./(1-cos(theta_d./2));
 Gr=Gt;
@@ -206,7 +206,7 @@ phi0=1;
 A1=exp(-phi0/P_c./Gt./Gr.*d_0^(alpha)*N0);
 
 B=lambda_ppp'*(theta_d.^2/2/pi);
-dr=0.01; %r的取值间隔
+dr=0.01; %rsampling interval
 r=0.01:dr:R; 
 intg=sum(phi0*d_0^(alpha).*r.^(1-alpha)./(1+phi0*d_0^alpha.*r.^(-alpha))*dr);
 A2=exp(-B.*intg);
@@ -214,48 +214,48 @@ Pc_a5=A1.*A2;
 
 
 
-%% Pc PPP 仿真
-gamma_dB = 0;              % 固定SINR阈值 0 dB
-gamma_c = 10^(gamma_dB/10); % 1 SINR阈值 1
+%% Pc PPP simulation
+gamma_dB = 0;              % fixed SINR threshold 0 dB
+gamma_c = 10^(gamma_dB/10); % 1 SINR threshold 1
 
 
-%% 仿真初始化
+%% Simulation initialization
 l_p=300;
-En_ppp=(l_p*2)^2.*lambda_ppp;%IU个数期望
+En_ppp=(l_p*2)^2.*lambda_ppp;%IUexpected number of IUs
 aa=zeros(1,topology);
 
 
 
 
-%% 定义typical信道
-h_top=exprnd(1,1,topology);%瑞利衰落
+%% Define the typical channel
+h_top=exprnd(1,1,topology);%Rayleigh fading
 I_n_total=zeros(1,topology);
 r_threshold=zeros(1,topology);
 
 
-%% 全向仿真
+%% omnidirectional simulation
 
 theta_d=2*pi;
 Gt=1;
 for lam=1:length(lambda_ppp)
     n_c=poissrnd(En_ppp(lam),1,topology); 
     parfor top=1:topology
-                    %% 节点坐标初始化        
+                    %% Initialize node coordinates        
                     A=2*l_p*rand(2,n_c(top));
-                    x_c=A(1,:); %所有节点的坐标
-                    y_c=A(2,:); %所有节点的坐标
+                    x_c=A(1,:); %coordinates of all nodes
+                    y_c=A(2,:); %coordinates of all nodes
                     n_xi=find (x_c>l_p-100 & x_c<l_p+100);
                     n_yi=find (y_c>l_p-100 & y_c<l_p+100);
                     n_i=intersect(n_xi(:),n_yi(:));
-                    x_c0=x_c(n_i(1)); %中间的一个点
-                    y_c0=y_c(n_i(1)); %中间的一个点
-                    x_j=x_c0;%接收点
-                    y_j=y_c0;%接收点
+                    x_c0=x_c(n_i(1)); %a point in the middle
+                    y_c0=y_c(n_i(1)); %a point in the middle
+                    x_j=x_c0;%receiver location
+                    y_j=y_c0;%receiver location
                     x_c(n_i(1))=[];
                     y_c(n_i(1))=[];            
-                    ddd=(x_c-x_j).^2+(y_c-y_j).^2; %节点离接收点的距离
+                    ddd=(x_c-x_j).^2+(y_c-y_j).^2; %distance from node to receiver
                     del=find(ddd>R^2);
-                    x_c(del)=[];%删去圆外的点
+                    x_c(del)=[];%remove points outside the circle
                     y_c(del)=[];
                     ddd(del)=[];
                     n_c(top)=length(x_c);
@@ -270,7 +270,7 @@ for lam=1:length(lambda_ppp)
                 sim_ppp_a5_omn(lam)=sum((d_0-r_threshold<=0))/topology;
 end
 
-%% antena参数
+%% Antenna parameters
 
 theta_d=[pi/6:0.1:2*pi/3,2*pi/3];
 for lam=1:length(lambda_ppp)
@@ -308,22 +308,22 @@ for lam=1:length(lambda_ppp)
      
             n_c=poissrnd(En_ppp(lam),1,topology); 
             parfor top=1:topology
-                %% 节点坐标初始化        
+                %% Initialize node coordinates        
                 A=2*l_p*rand(2,n_c(top));
-                x_c=A(1,:); %所有节点的坐标
-                y_c=A(2,:); %所有节点的坐标
+                x_c=A(1,:); %coordinates of all nodes
+                y_c=A(2,:); %coordinates of all nodes
                 n_xi=find (x_c>l_p-100 & x_c<l_p+100);
                 n_yi=find (y_c>l_p-100 & y_c<l_p+100);
                 n_i=intersect(n_xi(:),n_yi(:));
-                x_c0=x_c(n_i(1)); %中间的一个点
-                y_c0=y_c(n_i(1)); %中间的一个点
-                x_j=x_c0;%接收点
-                y_j=y_c0;%接收点
+                x_c0=x_c(n_i(1)); %a point in the middle
+                y_c0=y_c(n_i(1)); %a point in the middle
+                x_j=x_c0;%receiver location
+                y_j=y_c0;%receiver location
                 x_c(n_i(1))=[];
                 y_c(n_i(1))=[];            
-                ddd=(x_c-x_j).^2+(y_c-y_j).^2; %节点离接收点的距离
+                ddd=(x_c-x_j).^2+(y_c-y_j).^2; %distance from node to receiver
                 del=find(ddd>R^2);
-                x_c(del)=[];%删去圆外的点
+                x_c(del)=[];%remove points outside the circle
                 y_c(del)=[];
                 ddd(del)=[];
                 n_c(top)=length(x_c);
@@ -338,18 +338,18 @@ for lam=1:length(lambda_ppp)
                        %% gains on interference from PPPs
                              if(x_j<x_c(i))
                                  if (y_j>=y_c(i))
-                                     % BR四象限，BT二象限
+                                     % BRfourth quadrant, BT: second quadrant
                                      GG_ppp(i)=g_r(ceil(angle_j*100),ceil((kk_ppp(i)+2*pi)*100))*g_t(ceil(angle_ppp(i)*100),ceil((kk_ppp(i)+pi)*100));
                                  else
-                                     % BR一象限，BT三象限
+                                     % BRfirst quadrant, BT: third quadrant
                                      GG_ppp(i)=g_r(ceil(angle_j*100),ceil(kk_ppp(i)*100))*g_t(ceil(angle_ppp(i)*100),ceil((kk_ppp(i)+pi)*100));
                                  end
                              elseif (x_j>x_c(i))
                                      if (y_j>=y_c(i))
-                                        % BR三象限，BT一象限
+                                        % BRthird quadrant, BT: first quadrant
                                          GG_ppp(i)=g_r(ceil(angle_j*100),ceil((kk_ppp(i)+pi)*100))*g_t(ceil(angle_ppp(i)*100),ceil(kk_ppp(i)*100));
                                      else
-                                         % BR二象限，BT四象限
+                                         % BRsecond quadrant, BT: fourth quadrant
                                         GG_ppp(i)=g_r(ceil(angle_j*100),ceil((kk_ppp(i)+pi)*100))*g_t(ceil(angle_ppp(i)*100),ceil((kk_ppp(i)+2*pi)*100));
                                      end
                              end 
